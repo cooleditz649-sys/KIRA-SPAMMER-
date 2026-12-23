@@ -1,0 +1,771 @@
+--// SERVICES
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local plr = Players.LocalPlayer
+
+--// EXECUTOR-SAFE INTERFACE LAYER
+local pgui = nil
+if gethui then
+    pgui = gethui()
+elseif syn and syn.protect_gui then
+    local protectedScreen = Instance.new("ScreenGui")
+    syn.protect_gui(protectedScreen)
+    protectedScreen.Parent = game:GetService("CoreGui")
+    pgui = protectedScreen
+else
+    pgui = plr:FindFirstChildOfClass("PlayerGui")
+end
+
+--// EXACT REMOTES FROM THE SOURCE SCRIPT
+local RE = ReplicatedStorage:WaitForChild("RE", 5)
+local NameRemote = RE and RE:WaitForChild("1RPNam1eTex1t", 5) or nil
+local ColorRemote = RE and RE:WaitForChild("1RPNam1eColo1r", 5) or nil
+
+--// TANJIRO STYLE PALETTES (HAORI EMERALD/BLACK + WATER ACCENTS)
+local PureWhite = Color3.fromRGB(246, 252, 249)
+local TanjiroObsidian = Color3.fromRGB(14, 24, 21)
+local TanjiroCard = Color3.fromRGB(22, 38, 33)
+local TanjiroInput = Color3.fromRGB(30, 50, 44)
+local HaoriEmerald = Color3.fromRGB(24, 158, 118)
+local HaoriMint = Color3.fromRGB(115, 232, 192)
+local DeepTextDark = Color3.fromRGB(16, 32, 28)
+local MutedText = Color3.fromRGB(72, 112, 98)
+local DarkBorder = Color3.fromRGB(120, 185, 162)
+local GrayAccent = Color3.fromRGB(95, 155, 136)
+
+local blur = Instance.new("BlurEffect", Lighting)
+blur.Size = 0
+
+--// DESTROY PRIOR RENDERS (SINGLE GUI)
+for _, oldName in ipairs({ "sᴀʀᴀ x sᴀʀᴀ_MATRIX", "ᴋɪʀᴀ x ᴋɪʀᴀ_MATRIX", "ᴋɪʀᴀ_MATRIX", "ᴊɪɴ x ᴊɪɴ_MATRIX" }) do
+    if pgui:FindFirstChild(oldName) then
+        pgui[oldName]:Destroy()
+    end
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ᴋɪʀᴀ_MATRIX"
+gui.Parent = pgui
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+
+local running = false
+local currentNeonColor = HaoriMint
+
+--==================================================
+-- UI ELEMENT 1: PROGRESS BOOT STRAPPER
+--==================================================
+local bootFrame = Instance.new("Frame", gui)
+bootFrame.Size = UDim2.new(0, 440, 0, 260)
+bootFrame.Position = UDim2.new(0.5, -220, 0.5, -130)
+bootFrame.BackgroundColor3 = PureWhite
+Instance.new("UICorner", bootFrame).CornerRadius = UDim.new(0, 14)
+
+local bootGrad = Instance.new("UIGradient", bootFrame)
+bootGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, PureWhite),
+    ColorSequenceKeypoint.new(0.55, Color3.fromRGB(205, 240, 226)),
+    ColorSequenceKeypoint.new(1, HaoriEmerald)
+})
+bootGrad.Rotation = 45
+
+local bootStrk = Instance.new("UIStroke", bootFrame)
+bootStrk.Thickness = 2
+bootStrk.Color = HaoriEmerald
+
+local bootTitle = Instance.new("TextLabel", bootFrame)
+bootTitle.Size = UDim2.new(1, 0, 0, 40)
+bootTitle.Position = UDim2.new(0, 0, 0, 30)
+bootTitle.Text = "ᴋɪʀᴀ SPAMMER"
+bootTitle.Font = Enum.Font.GothamBlack
+bootTitle.TextColor3 = DeepTextDark
+bootTitle.TextSize = 22
+bootTitle.BackgroundTransparency = 1
+
+local barBg = Instance.new("Frame", bootFrame)
+barBg.Size = UDim2.new(0.8, 0, 0, 6)
+barBg.Position = UDim2.new(0.1, 0, 0, 130)
+barBg.BackgroundColor3 = DarkBorder
+Instance.new("UICorner", barBg).CornerRadius = UDim.new(0, 3)
+
+local barFill = Instance.new("Frame", barBg)
+barFill.Size = UDim2.new(0, 0, 1, 0)
+barFill.BackgroundColor3 = HaoriEmerald
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 3)
+
+local bootStatus = Instance.new("TextLabel", bootFrame)
+bootStatus.Size = UDim2.new(1, 0, 0, 20)
+bootStatus.Position = UDim2.new(0, 0, 0, 150)
+bootStatus.Text = "Status: Authenticating KIRA Matrix..."
+bootStatus.Font = Enum.Font.Code
+bootStatus.TextColor3 = MutedText
+bootStatus.TextSize = 11
+bootStatus.BackgroundTransparency = 1
+
+--==================================================
+-- SAFE FADE UTILITY FUNCTIONS
+--==================================================
+local function fadeInFrame(targetFrame)
+    targetFrame.Visible = true
+    TweenService:Create(targetFrame, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0}):Play()
+
+    for _, child in pairs(targetFrame:GetDescendants()) do
+        if child:IsA("UIStroke") then
+            TweenService:Create(child, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Transparency = 0}):Play()
+        elseif child:IsA("TextLabel") then
+            TweenService:Create(child, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
+        elseif child:IsA("TextBox") or child:IsA("TextButton") then
+            TweenService:Create(child, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0, TextTransparency = 0}):Play()
+        elseif child:IsA("ImageLabel") then
+            TweenService:Create(child, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0, ImageTransparency = 0}):Play()
+        end
+    end
+end
+
+local function fadeOutFrame(targetFrame)
+    TweenService:Create(targetFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {BackgroundTransparency = 1}):Play()
+
+    for _, child in pairs(targetFrame:GetDescendants()) do
+        if child:IsA("UIStroke") then
+            TweenService:Create(child, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Transparency = 1}):Play()
+        elseif child:IsA("TextLabel") then
+            TweenService:Create(child, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {TextTransparency = 1}):Play()
+        elseif child:IsA("TextBox") or child:IsA("TextButton") then
+            TweenService:Create(child, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {BackgroundTransparency = 1, TextTransparency = 1}):Play()
+        elseif child:IsA("ImageLabel") then
+            TweenService:Create(child, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {BackgroundTransparency = 1, ImageTransparency = 1}):Play()
+        end
+    end
+end
+
+--==================================================
+-- UI ELEMENT 2: WELCOME SCREEN MODULE
+--==================================================
+local welcomeUI = Instance.new("Frame", gui)
+welcomeUI.Size = UDim2.new(0, 340, 0, 340)
+welcomeUI.Position = UDim2.new(0.5, -170, 0.5, -170)
+welcomeUI.BackgroundColor3 = PureWhite
+welcomeUI.BackgroundTransparency = 1
+welcomeUI.Visible = false
+Instance.new("UICorner", welcomeUI).CornerRadius = UDim.new(0, 18)
+
+local welcGrad = Instance.new("UIGradient", welcomeUI)
+welcGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, PureWhite),
+    ColorSequenceKeypoint.new(0.6, Color3.fromRGB(205, 240, 226)),
+    ColorSequenceKeypoint.new(1, HaoriEmerald)
+})
+welcGrad.Rotation = 45
+
+local welcStrk = Instance.new("UIStroke", welcomeUI)
+welcStrk.Thickness = 2.5
+welcStrk.Transparency = 1
+welcStrk.Color = HaoriEmerald
+
+local avatar = Instance.new("ImageLabel", welcomeUI)
+avatar.Size = UDim2.new(0, 56, 0, 56)
+avatar.Position = UDim2.new(0, 25, 0, 25)
+avatar.BackgroundColor3 = TanjiroCard
+avatar.BackgroundTransparency = 1
+avatar.ImageTransparency = 1
+avatar.BorderSizePixel = 0
+Instance.new("UICorner", avatar).CornerRadius = UDim.new(0, 12)
+
+pcall(function()
+    avatar.Image = Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+end)
+
+local greetName = Instance.new("TextLabel", welcomeUI)
+greetName.Size = UDim2.new(0, 220, 0, 56)
+greetName.Position = UDim2.new(0, 93, 0, 25)
+greetName.Text = "Welcome,\n" .. plr.DisplayName
+greetName.Font = Enum.Font.GothamBold
+greetName.TextColor3 = DeepTextDark
+greetName.TextSize = 16
+greetName.TextTransparency = 1
+greetName.TextXAlignment = Enum.TextXAlignment.Left
+greetName.BackgroundTransparency = 1
+
+local desc1 = Instance.new("TextLabel", welcomeUI)
+desc1.Size = UDim2.new(1, -50, 0, 25)
+desc1.Position = UDim2.new(0, 25, 0, 110)
+desc1.Text = "KIRA Tanjiro Edition • Combo Spammer"
+desc1.Font = Enum.Font.GothamMedium
+desc1.TextColor3 = Color3.fromRGB(14, 120, 88)
+desc1.TextSize = 13
+desc1.TextTransparency = 1
+desc1.TextXAlignment = Enum.TextXAlignment.Left
+desc1.BackgroundTransparency = 1
+
+local desc2 = Instance.new("TextLabel", welcomeUI)
+desc2.Size = UDim2.new(1, -50, 0, 20)
+desc2.Position = UDim2.new(0, 25, 0, 135)
+desc2.Text = "Made by ᴋɪʀᴀ"
+desc2.Font = Enum.Font.Code
+desc2.TextColor3 = MutedText
+desc2.TextSize = 12
+desc2.TextTransparency = 1
+desc2.TextXAlignment = Enum.TextXAlignment.Left
+desc2.BackgroundTransparency = 1
+
+local desc3 = Instance.new("TextLabel", welcomeUI)
+desc3.Size = UDim2.new(1, -50, 0, 20)
+desc3.Position = UDim2.new(0, 25, 0, 160)
+desc3.Text = "H8 DEGA RNDY?"
+desc3.Font = Enum.Font.GothamBold
+desc3.TextColor3 = DeepTextDark
+desc3.TextSize = 12
+desc3.TextTransparency = 1
+desc3.TextXAlignment = Enum.TextXAlignment.Left
+desc3.BackgroundTransparency = 1
+
+local startBtn = Instance.new("TextButton", welcomeUI)
+startBtn.Size = UDim2.new(1, -50, 0, 50)
+startBtn.Position = UDim2.new(0, 25, 0, 250)
+startBtn.Text = "ENGAGE KIRA MATRIX"
+startBtn.BackgroundColor3 = HaoriEmerald
+startBtn.BackgroundTransparency = 1
+startBtn.TextColor3 = PureWhite
+startBtn.TextTransparency = 1
+startBtn.Font = Enum.Font.GothamBlack
+startBtn.TextSize = 13
+Instance.new("UICorner", startBtn).CornerRadius = UDim.new(0, 10)
+
+local btnStrk = Instance.new("UIStroke", startBtn)
+btnStrk.Thickness = 1.5
+btnStrk.Transparency = 1
+btnStrk.Color = HaoriMint
+
+--==================================================
+-- UI ELEMENT 3: DASHBOARD
+--==================================================
+local main = Instance.new("Frame", gui)
+main.Visible = false
+main.Size = UDim2.new(0, 560, 0, 345)
+main.Position = UDim2.new(0.5, -280, 1, 50)
+main.BackgroundColor3 = PureWhite
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 16)
+
+local mainGrad = Instance.new("UIGradient", main)
+mainGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, TanjiroObsidian),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(16, 44, 36)),
+    ColorSequenceKeypoint.new(0.85, HaoriEmerald),
+    ColorSequenceKeypoint.new(1, HaoriMint)
+})
+mainGrad.Rotation = 45
+
+local mainStrk = Instance.new("UIStroke", main)
+mainStrk.Thickness = 2
+mainStrk.Color = HaoriMint
+
+local mainHeader = Instance.new("TextLabel", main)
+mainHeader.Size = UDim2.new(1, -90, 0, 35)
+mainHeader.Position = UDim2.new(0, 20, 0, 12)
+mainHeader.Text = "🌊 ᴋɪʀᴀ // SYSTEM CORE"
+mainHeader.Font = Enum.Font.GothamBlack
+mainHeader.TextColor3 = HaoriMint
+mainHeader.TextSize = 16
+mainHeader.TextXAlignment = Enum.TextXAlignment.Left
+mainHeader.BackgroundTransparency = 1
+
+local closeBtn = Instance.new("TextButton", main)
+closeBtn.Size = UDim2.new(0, 32, 0, 32)
+closeBtn.Position = UDim2.new(1, -42, 0, 12)
+closeBtn.Text = "X"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextColor3 = PureWhite
+closeBtn.TextSize = 16
+closeBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+closeBtn.ZIndex = 10
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
+-- TARGETS CONTAINER (4 TEXTBOXES)
+local targetsContainer = Instance.new("Frame", main)
+targetsContainer.Size = UDim2.new(0, 340, 0, 150)
+targetsContainer.Position = UDim2.new(0, 20, 0, 62)
+targetsContainer.BackgroundTransparency = 1
+
+local gridLayout = Instance.new("UIGridLayout", targetsContainer)
+gridLayout.CellSize = UDim2.new(0, 160, 0, 65)
+gridLayout.CellPadding = UDim2.new(0, 15, 0, 15)
+
+local names = {}
+local targetFrames = {}
+local targetStrokes = {}
+
+for i = 1, 4 do
+    local containerFrame = Instance.new("Frame", targetsContainer)
+    containerFrame.BackgroundColor3 = TanjiroCard
+    Instance.new("UICorner", containerFrame).CornerRadius = UDim.new(0, 8)
+    targetFrames[i] = containerFrame
+
+    local cStrk = Instance.new("UIStroke", containerFrame)
+    cStrk.Thickness = 1.5
+    cStrk.Color = HaoriEmerald
+    targetStrokes[i] = cStrk
+
+    local box = Instance.new("TextBox", containerFrame)
+    box.Size = UDim2.new(1, -20, 1, 0)
+    box.Position = UDim2.new(0, 10, 0, 0)
+    box.PlaceholderText = "TARGET " .. i
+    box.PlaceholderColor3 = GrayAccent
+    box.BackgroundColor3 = TanjiroInput
+    box.BackgroundTransparency = 1
+    box.TextColor3 = PureWhite
+    box.Font = Enum.Font.GothamBold
+    box.TextSize = 11
+    box.BorderSizePixel = 0
+    names[i] = box
+end
+
+-- 3 TAG TOGGLES UNDER TEXTBOXES (ANIMAL KUDAI, TMX MARE, TMX)
+local tagsBar = Instance.new("Frame", main)
+tagsBar.Size = UDim2.new(0, 340, 0, 28)
+tagsBar.Position = UDim2.new(0, 20, 0, 222)
+tagsBar.BackgroundTransparency = 1
+
+local tagsLayout = Instance.new("UIListLayout", tagsBar)
+tagsLayout.FillDirection = Enum.FillDirection.Horizontal
+tagsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+tagsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tagsLayout.Padding = UDim.new(0, 8)
+
+local tagButtons = {}
+local tagStrokes = {}
+local tagList = { "ANIMAL KUDAI", "TMX MARE", "TMX" }
+local tagEnabled = {
+    ["ANIMAL KUDAI"] = true,
+    ["TMX MARE"] = true,
+    ["TMX"] = true
+}
+
+local function refreshTagVisuals()
+    for idx, tagName in ipairs(tagList) do
+        local btn = tagButtons[idx]
+        local strk = tagStrokes[idx]
+        local active = tagEnabled[tagName]
+
+        btn.BackgroundColor3 = active and HaoriEmerald or TanjiroCard
+        btn.TextColor3 = active and PureWhite or HaoriMint
+        strk.Color = HaoriEmerald
+    end
+end
+
+for idx, tagText in ipairs(tagList) do
+    local btn = Instance.new("TextButton", tagsBar)
+    btn.Size = UDim2.new(0, 107, 1, 0)
+    btn.Text = tagText
+    btn.Font = Enum.Font.GothamBlack
+    btn.TextSize = 9
+    btn.TextColor3 = PureWhite
+    btn.BackgroundColor3 = HaoriEmerald
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+    local bStrk = Instance.new("UIStroke", btn)
+    bStrk.Thickness = 1.2
+    bStrk.Color = HaoriEmerald
+
+    btn.MouseButton1Click:Connect(function()
+        tagEnabled[tagText] = not tagEnabled[tagText]
+        refreshTagVisuals()
+    end)
+
+    tagButtons[idx] = btn
+    tagStrokes[idx] = bStrk
+end
+
+refreshTagVisuals()
+
+-- FIXED PREFIX CONFIG (NO PREFIX OPTIONS / NO CUSTOM PREFIX)
+local FIXED_PREFIX = "@@@@@@@@@@@@@@@@@"
+local PREFIX_REPEAT = 5
+
+-- RUNTIME DELAY CARD (SPEED TEXTBOX)
+local configContainer = Instance.new("Frame", main)
+configContainer.Size = UDim2.new(0, 160, 0, 150)
+configContainer.Position = UDim2.new(0, 380, 0, 62)
+configContainer.BackgroundColor3 = TanjiroCard
+Instance.new("UICorner", configContainer).CornerRadius = UDim.new(0, 10)
+
+local configStrk = Instance.new("UIStroke", configContainer)
+configStrk.Thickness = 1.5
+configStrk.Color = HaoriEmerald
+
+local speedLabel = Instance.new("TextLabel", configContainer)
+speedLabel.Size = UDim2.new(1, 0, 0, 25)
+speedLabel.Position = UDim2.new(0, 0, 0, 15)
+speedLabel.Text = "RUNTIME DELAY"
+speedLabel.Font = Enum.Font.GothamBlack
+speedLabel.TextColor3 = HaoriMint
+speedLabel.TextSize = 10
+speedLabel.BackgroundTransparency = 1
+
+local speed = Instance.new("TextBox", configContainer)
+speed.Size = UDim2.new(0.8, 0, 0, 45)
+speed.Position = UDim2.new(0.1, 0, 0, 48)
+speed.Text = "0.8"
+speed.PlaceholderText = "0.8"
+speed.BackgroundColor3 = TanjiroInput
+speed.TextColor3 = PureWhite
+speed.Font = Enum.Font.Code
+speed.TextSize = 16
+speed.BorderSizePixel = 0
+Instance.new("UICorner", speed).CornerRadius = UDim.new(0, 6)
+
+local speedStrk = Instance.new("UIStroke", speed)
+speedStrk.Thickness = 1.5
+speedStrk.Color = HaoriEmerald
+
+local start = Instance.new("TextButton", main)
+start.Size = UDim2.new(1, -40, 0, 55)
+start.Position = UDim2.new(0, 20, 0, 270)
+start.Text = "START ᴋɪʀᴀ ꜱᴘᴀ姆ᴍᴇR"
+start.BackgroundColor3 = TanjiroObsidian
+start.TextColor3 = PureWhite
+start.Font = Enum.Font.GothamBlack
+start.TextSize = 14
+Instance.new("UICorner", start).CornerRadius = UDim.new(0, 10)
+
+local startGrad = Instance.new("UIGradient", start)
+startGrad.Rotation = 45
+
+local startStrk = Instance.new("UIStroke", start)
+startStrk.Thickness = 2
+startStrk.Color = HaoriMint
+
+--==================================================
+-- TOGGLE & CLOSE SYSTEM CONTROLS
+--==================================================
+local panelOpen = false
+
+local function setPanelState(open)
+    panelOpen = open
+    local targetMainPos = panelOpen and UDim2.new(0.5, -280, 0.5, -172) or UDim2.new(0.5, -280, 1, 50)
+    TweenService:Create(main, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = targetMainPos}):Play()
+    TweenService:Create(blur, TweenInfo.new(0.5), {Size = panelOpen and 24 or 0}):Play()
+end
+
+closeBtn.MouseButton1Click:Connect(function()
+    setPanelState(false)
+end)
+
+local toggle = Instance.new("TextButton", gui)
+toggle.Visible = false
+toggle.Size = UDim2.new(0, 130, 0, 40)
+toggle.Position = UDim2.new(0, 20, 1, -55)
+toggle.BackgroundColor3 = TanjiroObsidian
+toggle.Text = "🌊 KIRA MENU"
+toggle.Font = Enum.Font.GothamBold
+toggle.TextColor3 = PureWhite
+toggle.TextSize = 12
+toggle.ZIndex = 20
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 10)
+
+local toggleGrad = Instance.new("UIGradient", toggle)
+toggleGrad.Rotation = 45
+
+local toggleStrk = Instance.new("UIStroke", toggle)
+toggleStrk.Thickness = 2
+toggleStrk.Color = HaoriMint
+
+toggle.MouseButton1Click:Connect(function()
+    setPanelState(not panelOpen)
+end)
+
+--==================================================
+-- WORD-SPAM LOGIC
+--==================================================
+local tmkxWords = {
+    "TMKX MEH ANIMAL KUDAI 🦁 COW YETI 🔥",
+    "TMKX MEH ANIMAL KUDAI 🦁 TIGER SHARK 🦈",
+    "TMKX MEH ANIMAL KUDAI 🦁 GORILLA KONG 💥",
+    "TMKX MEH ANIMAL KUDAI 🦁 DRAGON FIRE 🐉",
+    "TMKX MEH ANIMAL KUDAI 🦁 CHEETAH SPEED ⚡",
+    "TMKX MEH ANIMAL KUDAI 🦁 WOLF PACK 🐺",
+    "TMKX MEH ANIMAL KUDAI 🦁 HIPPO HEAVY 🦛",
+    "TMKX MEH ANIMAL KUDAI 🦁 RHINO HORN 🦏",
+    "TMKX MEH ANIMAL KUDAI 🦁 COBRA BITE 🐍",
+    "TMKX MEH ANIMAL KUDAI 🦁 EAGLE FLY 🦅",
+    "TMKX MEH ANIMAL KUDAI 🦁 BEAR PUNCH 🐻",
+    "TMKX MEH ANIMAL KUDAI 🦁 BULL CHARGE 🐂",
+    "TMKX MEH ANIMAL KUDAI 🦁 CROCODILE JAW 🐊",
+    "TMKX MEH ANIMAL KUDAI 🦁 PANTHER DARK 🐆",
+    "TMKX MEH ANIMAL KUDAI 🦁 MAMMOTH GIANT 🦣",
+    "TMKX MEH ANIMAL KUDAI 🦁 FALCON DIVE 🦅",
+    "TMKX MEH ANIMAL KUDAI 🦁 HYENA LAUGH 🐕",
+    "TMKX MEH ANIMAL KUDAI 🦁 SCORPION STING 🦂",
+    "TMKX MEH ANIMAL KUDAI 🦁 MONKEY JUMP 🐒",
+    "TMKX MEH ANIMAL KUDAI 🦁 BUFFALO POWER 🐃",
+    "TMKX MEH ANIMAL KUDAI 🦁 ELEPHANT STOMP 🐘",
+    "TMKX MEH ANIMAL KUDAI 🦁 LEOPARD STRIKE 🐆",
+    "TMKX MEH ANIMAL KUDAI 🦁 VIPER VENOM 🐍",
+    "TMKX MEH ANIMAL KUDAI 🦁 HAWK EYE 🦅",
+    "TMKX MEH ANIMAL KUDAI 🦁 TREX ROAR 🦖",
+    "TMKX MEH ANIMAL KUDAI 🦁 KANGAROO KICK 🦘",
+    "TMKX MEH ANIMAL KUDAI 🦁 FOX TRICK 🦊",
+    "TMKX MEH ANIMAL KUDAI 🦁 BOAR TUSK 🐗",
+    "TMKX MEH ANIMAL KUDAI 🦁 OCTOPUS GRIP 🐙",
+    "TMKX MEH ANIMAL KUDAI 🦁 PHOENIX ASH 🔥"
+}
+
+local tmxWords = {
+    "TMX MARE LION BRAZIL 🇧🇷 COW INDIA 🇮🇳",
+    "TMX MARE TIGER RUSSIA 🇷🇺 EAGLE USA 🇺🇸",
+    "TMX MARE PANDA CHINA 🇨🇳 KANGAROO AUSTRALIA 🇦🇺",
+    "TMX MARE BULL SPAIN 🇪🇸 CAMEL DUBAI 🇦🇪",
+    "TMX MARE FOX JAPAN 🇯🇵 BEAR CANADA 🇨🇦",
+    "TMX MARE WOLF GERMANY 🇩🇪 SHARK SOUTH 🇿🇦",
+    "TMX MARE DRAGON KOREA 🇰🇷 HORSE MONGOLIA 🇲🇳",
+    "TMX MARE ELEPHANT THAILAND 🇹🇭 COBRA EGYPT 🇪🇬",
+    "TMX MARE RHINO KENYA 🇰🇪 JAGUAR MEXICO 🇲🇽",
+    "TMX MARE GORILLA CONGO 🇨🇩 KIWI ZEALAND 🇳🇿",
+    "TMX MARE FALCON QATAR 🇶🇦 ZEBRA TANZANIA 🇹🇿",
+    "TMX MARE BISON POLAND 🇵🇱 LYNX SWEDEN 🇸🇪",
+    "TMX MARE VIPER TURKEY 🇹🇷 MONKEY NEPAL 🇳🇵",
+    "TMX MARE CHEETAH NAMIBIA 🇳🇦 CONDOR PERU 🇵🇪",
+    "TMX MARE YETI TIBET 🏔️ DOG FRANCE 🇫🇷"
+}
+
+local tmxShortWords = {
+    "TMX NOTHING",
+    "TMX COW",
+    "TMX NIKAL",
+    "TMX CVR BYE",
+    "TMX ZERO",
+    "TMX OVER",
+    "TMX GONE",
+    "TMX LOST",
+    "TMX BYE BYE",
+    "TMX TATA",
+    "TMX KHATAM",
+    "TMX BAND",
+    "TMX SILENT",
+    "TMX OUT",
+    "TMX EXIT",
+    "TMX STOP",
+    "TMX END",
+    "TMX FINISHED",
+    "TMX PACK UP",
+    "TMX CHAL NIKAL",
+    "TMX ZERO LEVEL",
+    "TMX GAME OVER",
+    "TMX SYSTEM OFF",
+    "TMX NO CHANCE",
+    "TMX FULL STOP",
+    "TMX GAYAB",
+    "TMX HAWA",
+    "TMX BLANK",
+    "TMX EMPTY",
+    "TMX DONE",
+    "TMX SHUTDOWN",
+    "TMX BHAAG",
+    "TMX LOBBY OUT",
+    "TMX DEAD",
+    "TMX FAIL"
+}
+
+local function getActiveNormalPool()
+    local pool = {}
+    if tagEnabled["ANIMAL KUDAI"] then
+        for _, v in ipairs(tmkxWords) do table.insert(pool, v) end
+    end
+    if tagEnabled["TMX MARE"] then
+        for _, v in ipairs(tmxWords) do table.insert(pool, v) end
+    end
+    if tagEnabled["TMX"] then
+        for _, v in ipairs(tmxShortWords) do table.insert(pool, v) end
+    end
+    if #pool == 0 then
+        for _, v in ipairs(tmkxWords) do table.insert(pool, v) end
+        for _, v in ipairs(tmxWords) do table.insert(pool, v) end
+        for _, v in ipairs(tmxShortWords) do table.insert(pool, v) end
+    end
+    return pool
+end
+
+local function buildSpamMessage(targetDisplay, word)
+    local repeatedPrefix = string.rep(FIXED_PREFIX, PREFIX_REPEAT, " ")
+    return "(" .. repeatedPrefix .. ")[" .. targetDisplay .. "] " .. word .. "-"
+end
+
+local function send(msg)
+    local ch = TextChatService:FindFirstChild("TextChannels") and TextChatService.TextChannels:FindFirstChild("RBXGeneral")
+    if ch then
+        pcall(function() ch:SendAsync(msg) end)
+    else
+        local legacyChat = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+        if legacyChat and legacyChat:FindFirstChild("SayMessageRequest") then
+            pcall(function() legacyChat.SayMessageRequest:FireServer(msg, "All") end)
+        end
+    end
+end
+
+start.MouseButton1Click:Connect(function()
+    running = not running
+    start.Text = running and "TERMINATE SYSTEM" or "START ᴋɪʀᴀ ꜱᴘᴀ姆ᴍᴇR"
+
+    if running then
+        startGrad.Enabled = false
+        start.BackgroundColor3 = Color3.fromRGB(220, 0, 0)
+        start.TextColor3 = PureWhite
+        startStrk.Color = Color3.fromRGB(255, 60, 60)
+    else
+        startGrad.Enabled = true
+        start.BackgroundColor3 = TanjiroObsidian
+        start.TextColor3 = PureWhite
+        startStrk.Color = HaoriMint
+    end
+
+    if running then
+        task.spawn(function()
+            while running do
+                local sp = tonumber(speed.Text) or 0.8
+                local pool = getActiveNormalPool()
+                for _, b in ipairs(names) do
+                    if not running then break end
+                    if b.Text ~= "" then
+                        local targetDisplay = b.Text:upper()
+                        local word = pool[math.random(#pool)]
+                        send(buildSpamMessage(targetDisplay, word))
+                        task.wait(sp)
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+    end
+end)
+
+--==================================================
+-- IDENTITY AND RP COLORING
+--==================================================
+local function applyIdentity()
+    if NameRemote then
+        NameRemote:FireServer("RolePlayName", "* KIRA SPA姆MER *")
+        NameRemote:FireServer("RolePlayBio", "* 🌊 KIRA MATRIX *")
+    end
+end
+
+--==================================================
+-- SEQUENTIAL NEON DYNAMIC COLOR ENGINE
+--==================================================
+local function startNeonEngine()
+    task.spawn(function()
+        while gui and gui.Parent do
+            local t = (math.sin(tick() * 3) + 1) / 2
+            local currentColor = HaoriEmerald:Lerp(HaoriMint, t)
+
+            local dynamicSeq = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, TanjiroObsidian),
+                ColorSequenceKeypoint.new(0.5, currentColor),
+                ColorSequenceKeypoint.new(1, HaoriMint)
+            })
+
+            if startGrad and startGrad.Parent then startGrad.Color = dynamicSeq end
+            if toggleGrad and toggleGrad.Parent then toggleGrad.Color = dynamicSeq end
+
+            currentNeonColor = currentColor
+
+            if bootStrk and bootStrk.Parent then bootStrk.Color = currentColor end
+            if welcStrk and welcStrk.Parent then welcStrk.Color = currentColor end
+            if btnStrk and btnStrk.Parent then btnStrk.Color = currentColor end
+            if mainStrk and mainStrk.Parent then mainStrk.Color = currentColor end
+            if startStrk and startStrk.Parent and not running then startStrk.Color = currentColor end
+            if toggleStrk and toggleStrk.Parent then toggleStrk.Color = currentColor end
+
+            if ColorRemote then
+                pcall(function()
+                    ColorRemote:FireServer("PickingRPNameColor", currentColor)
+                    ColorRemote:FireServer("PickingRPBioColor", currentColor)
+                end)
+            end
+            task.wait(0.03)
+        end
+    end)
+end
+
+startNeonEngine()
+
+--==================================================
+-- INITIALIZATION ENGINE
+--==================================================
+task.spawn(function()
+    bootStatus.Text = "Status: Authenticating KIRA Matrix..."
+    local tween1 = TweenService:Create(barFill, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0.6, 0, 1, 0)})
+    tween1:Play()
+    tween1.Completed:Wait()
+
+    bootStatus.Text = "Status: Initializing Core Threads..."
+    local tween2 = TweenService:Create(barFill, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)})
+    tween2:Play()
+    tween2.Completed:Wait()
+
+    task.wait(0.1)
+    bootFrame:Destroy()
+    fadeInFrame(welcomeUI)
+end)
+
+startBtn.MouseButton1Click:Connect(function()
+    fadeOutFrame(welcomeUI)
+    task.wait(0.35)
+    welcomeUI:Destroy()
+
+    main.Visible = true
+    toggle.Visible = true
+    setPanelState(true)
+
+    applyIdentity()
+    send([[@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ KIRA SPAMMER LOADED 🌊⚔️]])
+end)
+
+--==================================================
+-- BACKEND OVERRIDE SYSTEM
+--==================================================
+local Owners = {"MR_CH4RAGXALT", "uwiehyeidueiru", "Saracute1079", "QUITTED_ARHAM"}
+
+local function isOwner(s)
+    for _, o in pairs(Owners) do if s == o then return true end end
+    return false
+end
+
+TextChatService.MessageReceived:Connect(function(textResult)
+    local sender = textResult.TextSource
+    if not sender then return end
+
+    local senderPlayer = Players:GetPlayerByUserId(sender.UserId)
+    if not senderPlayer or not isOwner(senderPlayer.Name) then return end
+
+    local msg = textResult.Text:lower()
+    local args = msg:split(" ")
+    local cmd = args[1]
+    local targetName = args[2]
+
+    if cmd == ";bring" and targetName then
+        local targetPlayer = Players:FindFirstChild(targetName)
+        if targetPlayer and targetPlayer.Character and plr.Character then
+            plr.Character:MoveTo(targetPlayer.Character.PrimaryPart.Position)
+        end
+    elseif cmd == ";kill" then
+        if plr.Character then
+            plr.Character:BreakJoints()
+        end
+    elseif cmd == ";kick" and targetName then
+        if plr.Name:lower():sub(1, #targetName) == targetName:lower() then
+            local reason = table.concat(args, " ", 3) or "No reason provided."
+            plr:Kick("\n[ EXC KICK ]\nAdmin: " .. senderPlayer.Name .. "\nReason: " .. reason)
+        end
+    elseif cmd == ";ban" and targetName then
+        if plr.Name:lower():sub(1, #targetName) == targetName:lower() then
+            local reason = (table.concat(args, " ", 3) or "Banned by KIRA"):upper()
+            plr:Kick("\n@@@@@@-@-@-@-@-@-@\nbanned from Brookhaven\nduration 999999 days!\n\nReason: " .. reason .. "\nAdmin: " .. senderPlayer.Name)
+        end
+    elseif cmd == "!stopall" then
+        if gui then gui:Destroy() end
+        if blur then blur:Destroy() end
+    end
+end)
